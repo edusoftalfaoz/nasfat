@@ -19,6 +19,10 @@ use Filament\Tables\Columns\TextColumn;
 
 class SectionResource extends Resource
 {
+    use \App\Filament\Concerns\AuthorizesByPermission;
+
+    protected static string $permissionGroup = 'sections';
+
     protected static ?string $model = Section::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-rectangle-group';

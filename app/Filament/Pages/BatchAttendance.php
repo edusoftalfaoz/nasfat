@@ -20,6 +20,11 @@ class BatchAttendance extends Page
     protected static string $view = 'filament.pages.batch-attendance';
     protected static ?string $navigationLabel = "Mark Attendance";
 
+    public static function canAccess(): bool
+    {
+        return (bool) auth()->user()?->hasPermission('attendance.create');
+    }
+
     public $class_id;
     public $branch_id;
     public $attendance_date;

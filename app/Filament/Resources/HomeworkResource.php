@@ -30,6 +30,10 @@ use Filament\Forms\Components\Section;
 
 class HomeworkResource extends Resource
 {
+    use \App\Filament\Concerns\AuthorizesByPermission;
+
+    protected static string $permissionGroup = 'homework';
+
     protected static ?string $model = Homework::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-bookmark-square';

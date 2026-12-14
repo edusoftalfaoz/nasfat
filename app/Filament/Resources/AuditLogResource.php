@@ -15,6 +15,10 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class AuditLogResource extends Resource
 {
+    use \App\Filament\Concerns\AuthorizesByPermission;
+
+    protected static string $permissionGroup = 'audit_logs';
+
     protected static ?string $model = AuditLog::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';

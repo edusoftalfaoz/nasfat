@@ -15,6 +15,10 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class TimetableResource extends Resource
 {
+    use \App\Filament\Concerns\AuthorizesByPermission;
+
+    protected static string $permissionGroup = 'timetables';
+
     protected static ?string $model = Timetable::class;
     protected static ?string $navigationGroup = 'Logs and Reports';
 

@@ -15,6 +15,10 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class BranchResource extends Resource
 {
+    use \App\Filament\Concerns\AuthorizesByPermission;
+
+    protected static string $permissionGroup = 'branches';
+
     protected static ?string $model = Branch::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-arrows-pointing-out';

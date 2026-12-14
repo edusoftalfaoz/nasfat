@@ -23,6 +23,10 @@ use Filament\Tables\Columns\TextColumn;
 
 class NoticeboardResource extends Resource
 {
+    use \App\Filament\Concerns\AuthorizesByPermission;
+
+    protected static string $permissionGroup = 'noticeboards';
+
     protected static ?string $model = Noticeboard::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';

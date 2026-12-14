@@ -22,15 +22,17 @@ use Filament\Forms\Components\DatePicker;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use App\Filament\Resources\ResultRootResource\Pages;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 use App\Filament\Resources\ResultRootResource\RelationManagers;
 use App\Filament\Resources\ResultRootResource\Pages\ViewResultsPage;
-use Faker\Core\File;
 use Filament\Forms\Components\FileUpload;
 
 class ResultRootResource extends Resource
 {
+    use \App\Filament\Concerns\AuthorizesByPermission;
+
+    protected static string $permissionGroup = 'result_roots';
+
     protected static ?string $model = ResultRoot::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-squares-plus';
@@ -70,25 +72,6 @@ class ResultRootResource extends Resource
                         Forms\Components\Textarea::make('description')
                             ->required()
                             ->columnSpanFull(),
-
-
-                        Select::make('term')
-                            ->label('Term')
-                            ->options(ResultRoot::termOptions())
-                            ->required()
-                            ->native(false)
-                            ->searchable(false),
-
-                        Select::make('academic_session')
-                            ->label('Academic Session')
-                            ->options(ResultRoot::academicSessionOptions())
-                            ->required()
-                            ->native(false)
-                            ->searchable()
-                            ->default(function () {
-                                $year = now()->month >= 9 ? now()->year : now()->year - 1;
-                                return $year . '/' . ($year + 1);
-                            }),
                         Select::make('branch_ids')
                             ->label('Branches')
                             ->required()
@@ -110,19 +93,11 @@ class ResultRootResource extends Resource
                             ->description('Create exam scrore columns to use for result calculation')
                             ->schema([
                                 Repeater::make('exam_score_columns')
-                                    ->label('Exam Score Columns')
+                                    ->label('exam score columns')
                                     ->schema([
-                                        TextInput::make('label')
-                                            ->label('Column Label')
-                                            ->placeholder('E.g. 1st CA')
-                                            ->required(),
-                                        TextInput::make('overall_score')
-                                            ->label('Overall Score')
-                                            ->numeric()
-                                            ->placeholder('E.g. 100')
-                                            ->required()
-                                            ->formatStateUsing(fn($state) => preg_replace('/[^0-9.]/', '', $state))
-                                            ->mutateDehydratedStateUsing(fn($state) => preg_replace('/[^0-9.]/', '', $state)),
+                                        TextInput::make('label')->label('Column Label')->placeholder('E.g. 1st CA')->required(),
+                                        TextInput::make('overall_score')->label('Overall Score')->numeric()->placeholder('E.g. 100')->required(),
+
                                     ])
                                     ->columns(2)
                                     ->columnSpanFull(),
@@ -135,9 +110,9 @@ class ResultRootResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            // Order by created_at descending by default
+        // Order by created_at descending by default
             ->defaultSort('created_at', 'desc')
-
+            
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->description(function (ResultRoot $record) {
@@ -156,15 +131,6 @@ class ResultRootResource extends Resource
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('term')
-                    ->label('Term')
-                    ->sortable()
-                    ->searchable(),
-
-                TextColumn::make('academic_session')
-                    ->label('Session')
-                    ->sortable()
-                    ->searchable(),
                 Tables\Columns\TextColumn::make('updated_at')
                     ->dateTime()
                     ->sortable()
@@ -181,17 +147,21 @@ class ResultRootResource extends Resource
                     ->button()
                     ->color('purple')
                     ->label('View Results')
+                    ->visible(fn () => auth()->user()?->hasPermission('report_cards.view'))
                     ->url(fn(ResultRoot $record): string => route('report-cards.show', ['record' => $record->id]))
                     ->openUrlInNewTab(),
                 // ->action(fn(ResultRoot $record) => redirect()->route('filament.admin.resources.result-roots.view-results', ['record' => $record->id])),
 
-                Tables\Actions\Action::make('CSV template')
-                    ->label('Generate CSV Template')
+                Tables\Actions\Action::make('download_template')
+                    ->label('Download Template')
                     ->icon('heroicon-s-arrow-down-tray')
                     ->color('success')
-                    ->requiresConfirmation()
                     ->button()
-                    ->action(fn(ResultRoot $record) => static::downloadCsvTemplate($record)),
+                    ->visible(fn () => \App\Filament\Actions\ResultTemplateDownload::allowed())
+                    ->modalHeading(fn (ResultRoot $record) => 'Template for ' . $record->name)
+                    ->modalSubmitActionLabel('Download')
+                    ->form(fn (ResultRoot $record) => \App\Filament\Actions\ResultTemplateDownload::form($record))
+                    ->action(fn (array $data, ResultRoot $record) => \App\Filament\Actions\ResultTemplateDownload::handle($data, $record)),
 
             ])
             ->bulkActions([
@@ -200,72 +170,6 @@ class ResultRootResource extends Resource
                 ]),
             ]);
     }
-
-    // protected static function downloadCsvTemplate()
-    // {
-    //     $headers = [
-    //         'Content-Type' => 'text/csv',
-    //         'Content-Disposition' => 'attachment; filename="csv_template.csv"',
-    //     ];
-
-    //     // Define the columns for your CSV template
-    //     $columns = ['Student_ID', 'Column2', 'Column3'];  // Replace with actual column names
-
-    //     $callback = function () use ($columns) {
-    //         $file = fopen('php://output', 'w');
-
-    //         // Add the headers for your CSV columns
-    //         fputcsv($file, $columns);
-
-    //         // Close the file stream
-    //         fclose($file);
-    //     };
-
-    //     // Return the CSV as a streamed response
-    //     return new StreamedResponse($callback, 200, $headers);
-    // }
-
-    protected static function downloadCsvTemplate(ResultRoot $record)
-    {
-        // Initialize the CSV headers with "Student_ID" as the first column
-        $columns = ['Student_ID'];
-
-        // Check if the record has `exam_score_columns` data
-        if (is_array($record->exam_score_columns)) {
-            // Use the exam_score_columns array directly
-            $examScoreColumns = $record->exam_score_columns;
-
-            // Generate columns based on "label" and "overall_score"
-            foreach ($examScoreColumns as $column) {
-                $label = $column['label'] ?? 'Unknown';
-                $overallScore = $column['overall_score'] ?? '0';
-                $columns[] = "{$label} - {$overallScore}";
-            }
-        }
-
-        // Make the file name dynamic using the record's name, replacing spaces with underscores
-        $fileName = str_replace(' ', '_', $record->name) . '_template.csv';
-
-        $headers = [
-            'Content-Type' => 'text/csv',
-            'Content-Disposition' => "attachment; filename=\"{$fileName}\"",
-        ];
-
-        $callback = function () use ($columns) {
-            $file = fopen('php://output', 'w');
-
-            // Add the headers for your CSV columns
-            fputcsv($file, $columns);
-
-            // Close the file stream
-            fclose($file);
-        };
-
-        return new StreamedResponse($callback, 200, $headers);
-    }
-
-
-
 
     public static function getRelations(): array
     {

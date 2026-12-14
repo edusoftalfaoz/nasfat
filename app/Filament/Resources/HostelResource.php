@@ -18,6 +18,10 @@ use Filament\Tables\Columns\TextColumn;
 
 class HostelResource extends Resource
 {
+    use \App\Filament\Concerns\AuthorizesByPermission;
+
+    protected static string $permissionGroup = 'hostels';
+
     protected static ?string $model = Hostel::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-home-modern';

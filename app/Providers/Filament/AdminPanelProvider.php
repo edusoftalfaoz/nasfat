@@ -3,13 +3,11 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\AdminCustomDashboard;
-use App\Filament\Resources\BroadsheetResource\Pages\ViewBroadsheet;
 use App\Models\Setting;
 use Filament\Enums\ThemeMode;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use Filament\Navigation\NavigationItem;
 use Filament\Pages;
 use Filament\Panel;
 use Filament\PanelProvider;
@@ -35,9 +33,9 @@ class AdminPanelProvider extends PanelProvider
         return $panel
             ->default()
             ->id('admin')
-            ->darkMode(false)
             ->path('admin')
             ->login()
+
             ->sidebarCollapsibleOnDesktop()
             ->colors([
                 'primary' => Color::Red,
@@ -46,38 +44,18 @@ class AdminPanelProvider extends PanelProvider
                 'purple' => Color::Purple,
             ])
             ->defaultThemeMode(ThemeMode::Light)
+            ->darkMode(false)
             ->brandName($schoolDetails['school_name'])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
             ->pages([
                 //Pages\Dashboard::class,
-                AdminCustomDashboard::class,
-                // ViewBroadsheet::class,
+                AdminCustomDashboard::class
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->widgets([
                 Widgets\AccountWidget::class,
                 Widgets\FilamentInfoWidget::class,
-            ])
-            ->navigationItems([
-                NavigationItem::make('Cummulative Reports')
-                    ->icon('heroicon-o-document-text')
-                    ->group('Examinations')
-                    ->url(fn() => route('cumulative-reports.select'))  
-                    ->sort(1)
-                    ->isActiveWhen(fn(): bool => request()->routeIs('cumulative-reports.select')),
-                NavigationItem::make('Subject Rankings')
-                    ->icon('heroicon-o-document-chart-bar')
-                    ->group('Examinations')
-                    ->url(fn() => route('subject-ranking.select'))  
-                    ->sort(2)
-                    ->isActiveWhen(fn(): bool => request()->routeIs('subject-ranking.select')),
-                NavigationItem::make('Overall Rankings')
-                    ->icon('heroicon-o-chart-pie')
-                    ->group('Examinations')
-                    ->url(fn() => route('overall-ranking.select'))  
-                    ->sort(2)
-                    ->isActiveWhen(fn(): bool => request()->routeIs('overall-ranking.select')),
             ])
             ->middleware([
                 EncryptCookies::class,

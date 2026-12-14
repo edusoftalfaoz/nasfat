@@ -15,6 +15,10 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class NoticeResource extends Resource
 {
+    use \App\Filament\Concerns\AuthorizesByPermission;
+
+    protected static string $permissionGroup = 'notices';
+
     protected static ?string $model = Notice::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-folder-open';

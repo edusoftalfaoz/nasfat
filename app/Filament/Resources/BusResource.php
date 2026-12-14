@@ -15,6 +15,10 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class BusResource extends Resource
 {
+    use \App\Filament\Concerns\AuthorizesByPermission;
+
+    protected static string $permissionGroup = 'buses';
+
     protected static ?string $model = Bus::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';

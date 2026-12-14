@@ -22,6 +22,10 @@ use App\Filament\Resources\GradingSystemResource\RelationManagers;
 
 class GradingSystemResource extends Resource
 {
+    use \App\Filament\Concerns\AuthorizesByPermission;
+
+    protected static string $permissionGroup = 'grading_systems';
+
     protected static ?string $model = GradingSystem::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';

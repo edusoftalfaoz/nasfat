@@ -26,7 +26,7 @@ class StudentResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-users';
     protected static ?string $navigationGroup = 'HRM';
-    protected static bool $isDiscoverable = false;
+    protected static bool $isDiscovered = false;
 
     
     public static function getEloquentQuery(): Builder

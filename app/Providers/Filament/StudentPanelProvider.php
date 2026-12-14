@@ -3,9 +3,11 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Student\Pages\StudentCustomDashboard;
+use Filament\Enums\ThemeMode;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Navigation\NavigationItem;
 use Filament\Pages;
 use Filament\Panel;
 use Filament\PanelProvider;
@@ -30,12 +32,20 @@ class StudentPanelProvider extends PanelProvider
             ->brandName($schoolDetails['school_name'])
             ->sidebarCollapsibleOnDesktop()
             ->login()
-            ->darkMode(false)
 
             ->colors([
                 'primary' => Color::Purple,
 
             ])
+            ->navigationItems([
+                NavigationItem::make('Elearning')
+                    ->url('https://elearn.education.gov.ng/', shouldOpenInNewTab: false)
+                    ->icon('heroicon-o-academic-cap')
+                    ->visible(fn() => true)
+                    ->sort(100),
+            ])
+            ->defaultThemeMode(ThemeMode::Light)
+            ->darkMode(false)
             ->discoverResources(in: app_path('Filament/Student/Resources'), for: 'App\\Filament\\Student\\Resources')
             ->discoverPages(in: app_path('Filament/Student/Pages'), for: 'App\\Filament\\Student\\Pages')
             ->pages([

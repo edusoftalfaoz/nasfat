@@ -18,7 +18,7 @@ class ResultController extends Controller
         $resultUploads = ResultUpload::where('result_root_id', $recordId)->get();
         $schoolDetails = getSchoolDetails();
 
-        $loggedInStudentId = Auth::user()->id;
+        $loggedInStudentId = Auth::id();
 
         $studentData = [];
         $dynamicHeaders = [];

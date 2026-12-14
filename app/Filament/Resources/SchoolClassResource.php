@@ -20,6 +20,10 @@ use Filament\Tables\Columns\ViewColumn;
 
 class SchoolClassResource extends Resource
 {
+    use \App\Filament\Concerns\AuthorizesByPermission;
+
+    protected static string $permissionGroup = 'classes';
+
     protected static ?string $model = SchoolClass::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';

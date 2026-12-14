@@ -17,6 +17,10 @@ use App\Filament\Resources\BookResource\RelationManagers;
 
 class BookResource extends Resource
 {
+    use \App\Filament\Concerns\AuthorizesByPermission;
+
+    protected static string $permissionGroup = 'books';
+
     protected static ?string $model = Book::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-book-open';

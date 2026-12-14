@@ -13,6 +13,10 @@ use App\Filament\Resources\SkillBehaviourResource\Pages;
 
 class SkillBehaviourResource extends \Filament\Resources\Resource
 {
+    use \App\Filament\Concerns\AuthorizesByPermission;
+
+    protected static string $permissionGroup = 'skill_behaviours';
+
     protected static ?string $model = SkillBehaviour::class;
     protected static ?string $navigationIcon = 'heroicon-o-clipboard-document';
     protected static ?string $navigationGroup = 'Academics';

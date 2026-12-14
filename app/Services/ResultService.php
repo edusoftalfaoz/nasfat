@@ -2,270 +2,102 @@
 
 namespace App\Services;
 
-use App\Models\ResultUpload;
 use App\Models\ResultRoot;
-use App\Models\GradingSystem;
-use App\Models\User;
+use App\Models\ResultUpload;
+use App\Support\Results\ClassRoster;
+use App\Support\Results\ResultCalculator;
+use App\Support\Results\ResultImporter;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Log;
 
+/**
+ * Saves results coming from either a CSV/Excel file or the manual entry screen.
+ * Exactly one ResultUpload exists per (result root, class, subject): saving again replaces it.
+ */
 class ResultService
 {
+    public const DISK = 'local';
+
+    public function __construct(
+        private readonly ResultImporter $importer = new ResultImporter(),
+        private readonly ResultCalculator $calculator = new ResultCalculator(),
+    ) {}
+
     /**
-     * Process CSV file and create ResultUpload
+     * @param  string  $storedPath  path relative to the "local" disk (where Filament's FileUpload put it)
+     * @return array{upload: ResultUpload, students: int, missing: string[], ignored_columns: string[], replaced: bool}
+     *
+     * @throws \App\Support\Results\ResultImportException
      */
-    public function processCsvUpload($file, $resultRootId, $classId, $subjectId, $userId)
+    public function importFile(string $storedPath, int $rootId, int $classId, int $subjectId, ?int $userId): array
     {
-        // Store the file
-        $filePath = $file->store('result_uploads', 'public');
-        
-        // Process the CSV
-        $csvPath = Storage::disk('public')->path($filePath);
-        $processedData = $this->processCsvFile($csvPath, $resultRootId);
-        
-        // Create or update the ResultUpload
-        return ResultUpload::updateOrCreate(
-            [
-                'result_root_id' => $resultRootId,
-                'class_id' => $classId,
-                'subject_id' => $subjectId,
-                'entry_type' => 'csv',
-            ],
-            [
-                'file_path' => $filePath,
-                'card_items' => $processedData,
-                'created_by' => $userId,
-                'updated_by' => $userId,
-            ]
-        );
+        $root = ResultRoot::with('gradingSystem')->findOrFail($rootId);
+        $absolute = Storage::disk(self::DISK)->path($storedPath);
+
+        $result = $this->importer->import($absolute, $root, $classId);
+
+        [$upload, $replaced] = $this->persist($rootId, $classId, $subjectId, 'csv', $storedPath, $result['items'], $userId);
+
+        return ['upload' => $upload, 'replaced' => $replaced] + array_intersect_key($result, array_flip(['students', 'missing', 'ignored_columns']));
     }
-    
+
     /**
-     * Create manual result entry
+     * @param  array<int|string, array<string, mixed>>  $entered  studentId => [columnKey => score]
      */
-    public function createManualEntry($data, $resultRootId, $classId, $subjectId, $userId)
+    public function saveManual(int $rootId, int $classId, int $subjectId, array $entered, ?int $userId): ResultUpload
     {
-        $resultRoot = ResultRoot::findOrFail($resultRootId);
-        $examColumns = $resultRoot->exam_score_columns ?? [];
-        $gradingSystemId = $resultRoot->grading_system_id;
-        
-        // Process manual data
-        $processedData = $this->processManualData($data, $examColumns, $gradingSystemId);
-        
-        // Create or update the ResultUpload
-        return ResultUpload::updateOrCreate(
-            [
-                'result_root_id' => $resultRootId,
-                'class_id' => $classId,
-                'subject_id' => $subjectId,
-                'entry_type' => 'manual',
-            ],
-            [
-                'file_path' => null, // No file for manual entries
-                'card_items' => $processedData,
-                'created_by' => $userId,
-                'updated_by' => $userId,
-            ]
-        );
-    }
-    
-    /**
-     * Process manual entry data
-     */
-    private function processManualData($data, $examColumns, $gradingSystemId)
-    {
-        $processedData = [];
-        $totalScores = [];
-        $gradingSystem = GradingSystem::find($gradingSystemId)?->grading_system;
-        
-        foreach ($data['students'] as $studentId => $studentScores) {
-            $scoresArray = [];
-            $totalScore = 0;
-            
-            // Process each exam column
-            foreach ($examColumns as $column) {
-                $label = $column['label'];
-                $maxScore = (int)$column['overall_score'];
-                $score = isset($studentScores[$label]) ? (int)$studentScores[$label] : 0;
-                
-                // Validate score doesn't exceed max
-                $score = min($score, $maxScore);
-                $score = max($score, 0); // Ensure not negative
-                
-                $scoresArray[$label] = (string)$score;
-                $totalScore += $score;
+        $root = ResultRoot::with('gradingSystem')->findOrFail($rootId);
+        $columns = $root->exam_score_columns ?? [];
+        $allowed = ClassRoster::forClass($classId)->pluck('id')->all();
+
+        $scores = [];
+        foreach ($entered as $studentId => $row) {
+            if (! in_array((int) $studentId, $allowed, true)) {
+                continue; // never accept scores for someone outside the class
             }
-            
-            // Get grade and remark
-            $gradingInfo = $this->getGradeFromScore($totalScore, $gradingSystem);
-            
-            $processedData[$studentId] = [
-                'scores' => $scoresArray,
-                'total' => $totalScore,
-                'grade' => $gradingInfo['grade'],
-                'remark' => $gradingInfo['remark'],
-                'average' => '', // Will be calculated after all students
-                'highest' => '',
-                'lowest' => '',
-                'position' => '',
-            ];
-            
-            $totalScores[$studentId] = $totalScore;
-        }
-        
-        // Calculate statistics
-        $this->calculateStatistics($processedData, $totalScores);
-        
-        return $processedData;
-    }
-    
-    /**
-     * Process CSV file (existing logic adapted)
-     */
-    private function processCsvFile($csvPath, $resultRootId)
-    {
-        $gradingSystem = ResultRoot::find($resultRootId)?->gradingSystem;
-        if (!$gradingSystem) {
-            Log::error("No grading system found for result_root_id: " . $resultRootId);
-            return [];
-        }
-        
-        $gradingRules = $gradingSystem->grading_system;
-        $processedData = [];
-        $totalScores = [];
-        
-        if (($handle = fopen($csvPath, 'r')) !== false) {
-            $headers = fgetcsv($handle);
-            
-            while (($data = fgetcsv($handle)) !== false) {
-                $row = array_combine($headers, $data);
-                $studentId = $row['Student_ID'];
-                unset($row['Student_ID']);
-                
-                $totalScore = array_sum(array_map('intval', $row));
-                $totalScores[$studentId] = $totalScore;
-                
-                $gradingInfo = $this->getGradeFromScore($totalScore, $gradingRules);
-                
-                $processedData[$studentId] = [
-                    'scores' => $row,
-                    'total' => $totalScore,
-                    'grade' => $gradingInfo['grade'],
-                    'remark' => $gradingInfo['remark'],
-                    'average' => '',
-                    'highest' => '',
-                    'lowest' => '',
-                    'position' => '',
-                ];
+            foreach ($columns as $column) {
+                $key = ResultCalculator::columnKey($column);
+                $max = (float) ($column['overall_score'] ?? 0);
+                $value = is_numeric($row[$key] ?? null) ? (float) $row[$key] : 0.0;
+                $scores[(int) $studentId][$key] = min(max($value, 0.0), $max);
             }
-            fclose($handle);
         }
-        
-        $this->calculateStatistics($processedData, $totalScores);
-        
-        return $processedData;
+
+        $items = $this->calculator->compute($scores, $columns, $root->gradingSystem?->grading_system ?? []);
+
+        return $this->persist($rootId, $classId, $subjectId, 'manual', null, $items, $userId)[0];
     }
-    
-    /**
-     * Calculate statistics for all students
-     */
-    private function calculateStatistics(&$processedData, $totalScores)
+
+    /** @return array{0: ResultUpload, 1: bool} [record, replacedExisting] */
+    private function persist(int $rootId, int $classId, int $subjectId, string $type, ?string $file, array $items, ?int $userId): array
     {
-        if (empty($processedData)) {
-            return;
-        }
-        
-        $averageScore = $this->calculateAverage($totalScores);
-        $highestScore = max($totalScores);
-        $lowestScore = min($totalScores);
-        
-        // Sort for positions
-        arsort($totalScores);
-        $rank = 1;
-        $previousScore = null;
-        $positionMapping = [];
-        
-        foreach ($totalScores as $studentId => $score) {
-            if ($score !== $previousScore) {
-                $positionMapping[$studentId] = $rank;
+        return DB::transaction(function () use ($rootId, $classId, $subjectId, $type, $file, $items, $userId) {
+            $keys = ['result_root_id' => $rootId, 'class_id' => $classId, 'subject_id' => $subjectId];
+
+            $existing = ResultUpload::where($keys)->orderBy('id')->get();
+            $record = $existing->first();
+
+            // Historic data may contain duplicates for the same subject; keep one so report cards don't double-count.
+            $existing->skip(1)->each->delete();
+
+            if ($record) {
+                $record->fill([
+                    'entry_type' => $type,
+                    'file_path' => $file,
+                    'card_items' => $items,
+                    'updated_by' => $userId,
+                ])->save();
             } else {
-                $positionMapping[$studentId] = $rank - 1;
+                $record = ResultUpload::create($keys + [
+                    'entry_type' => $type,
+                    'file_path' => $file,
+                    'card_items' => $items,
+                    'created_by' => $userId,
+                    'updated_by' => $userId,
+                ]);
             }
-            $previousScore = $score;
-            $rank++;
-        }
-        
-        // Update all students with statistics
-        foreach ($processedData as $studentId => &$studentData) {
-            $studentData['average'] = $averageScore;
-            $studentData['highest'] = $highestScore;
-            $studentData['lowest'] = $lowestScore;
-            $studentData['position'] = $this->getPositionSuffix($positionMapping[$studentId] ?? 0);
-        }
-    }
-    
-    /**
-     * Helper methods (same as before)
-     */
-    private function calculateAverage($totalScores)
-    {
-        if (count($totalScores) === 0) {
-            return 0;
-        }
-        return round(array_sum($totalScores) / count($totalScores), 2);
-    }
-    
-    private function getGradeFromScore($score, $gradingSystem)
-    {
-        foreach ($gradingSystem as $gradeRule) {
-            if ($score >= $gradeRule['min_score'] && $score <= $gradeRule['max_score']) {
-                return [
-                    'grade' => $gradeRule['grade'],
-                    'remark' => $gradeRule['remark'],
-                ];
-            }
-        }
-        
-        return [
-            'grade' => 'F',
-            'remark' => 'Failed',
-        ];
-    }
-    
-    private function getPositionSuffix($position)
-    {
-        if ($position == 0) return 'N/A';
-        
-        $suffix = 'th';
-        if (!in_array(($position % 100), [11, 12, 13])) {
-            switch ($position % 10) {
-                case 1: $suffix = 'st'; break;
-                case 2: $suffix = 'nd'; break;
-                case 3: $suffix = 'rd'; break;
-            }
-        }
-        return $position . $suffix;
-    }
-    
-    /**
-     * Get students for manual entry
-     */
-    public function getStudentsForClass($classId)
-    {
-        return User::whereHas('student', function ($query) use ($classId) {
-            $query->where('student_class', $classId);
-        })->with('student')->get();
-    }
-    
-    /**
-     * Get existing manual entry for editing
-     */
-    public function getManualEntry($resultRootId, $classId, $subjectId)
-    {
-        return ResultUpload::where('result_root_id', $resultRootId)
-            ->where('class_id', $classId)
-            ->where('subject_id', $subjectId)
-            ->where('entry_type', 'manual')
-            ->first();
+
+            return [$record, (bool) $existing->count()];
+        });
     }
 }

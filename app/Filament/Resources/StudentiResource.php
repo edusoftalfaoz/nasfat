@@ -33,6 +33,10 @@ use App\Filament\Resources\StudentiResource\RelationManagers;
 
 class StudentiResource extends Resource
 {
+    use \App\Filament\Concerns\AuthorizesByPermission;
+
+    protected static string $permissionGroup = 'students';
+
     protected static ?string $model = User::class;
 
 

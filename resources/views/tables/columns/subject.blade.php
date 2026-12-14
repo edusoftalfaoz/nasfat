@@ -1,6 +1,6 @@
 @php
     // Retrieve the branch names where their IDs are in the $getState() array
-    $subjects = App\Models\Subject::whereIn('id', $getState())->pluck('name');
+    $subjects = App\Models\Subject::whereIn('id', (array) ($getState() ?? []))->pluck('name');
 @endphp
 
 <div>

@@ -1,6 +1,6 @@
 @php
     // Retrieve the branch names where their IDs are in the $getState() array
-    $branches = App\Models\Branch::whereIn('id', $getState())->pluck('name');
+    $branches = App\Models\Branch::whereIn('id', (array) ($getState() ?? []))->pluck('name');
 @endphp
 
 <div>
