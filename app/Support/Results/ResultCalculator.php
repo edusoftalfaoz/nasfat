@@ -69,9 +69,11 @@ class ResultCalculator
         $lowest = $nonZero ? min($nonZero) : 0;
 
         $positions = $this->positions($totals);
+        $perStudent = config('results.average_mode', 'class') === 'student';
+        $columnCount = max(count($examColumns), 1);
 
         foreach ($items as $studentId => &$item) {
-            $item['average'] = $this->num($average);
+            $item['average'] = $this->num($perStudent ? round($totals[$studentId] / $columnCount, 2) : $average);
             $item['highest'] = $this->num($highest);
             $item['lowest'] = $this->num($lowest);
             $item['position'] = self::ordinal($positions[$studentId]);

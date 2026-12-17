@@ -43,19 +43,20 @@ class ReportCardPdfController extends Controller
 
 
     public function downloadReportCards($recordId)
-    {
-        $record = ResultRoot::findOrFail($recordId);
-        $resultUploads = ResultUpload::where('result_root_id', $recordId)->get();
-        $schoolDetails = getSchoolDetails();
+{
+    $record = ResultRoot::findOrFail($recordId); 
+    $resultUploads = ResultUpload::where('result_root_id', $recordId)->get();
+    $schoolDetails = getSchoolDetails();
 
+   
 
+    $pdf = Pdf::loadView('pdf.report-cards', compact(
+        'record', 
+        'resultUploads', 
+        'schoolDetails', 
+    ));
 
-        $pdf = Pdf::loadView('pdf.report-cards', compact(
-            'record',
-            'resultUploads',
-            'schoolDetails',
-        ));
+    return $pdf->download('report-cards.pdf');
+}
 
-        return $pdf->download('report-cards.pdf');
-    }
 }
