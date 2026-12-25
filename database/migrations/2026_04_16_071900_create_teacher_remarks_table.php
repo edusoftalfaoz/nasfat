@@ -12,6 +12,10 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (Schema::hasTable('teacher_remarks')) {
+            return;
+        }
+
         Schema::create('teacher_remarks', function (Blueprint $table) {
             $table->id();
             $table->text('remark')->nullable();

@@ -8,6 +8,10 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (Schema::hasTable('hos_remarks')) {
+            return;
+        }
+
         Schema::create('hos_remarks', function (Blueprint $table) {
             $table->id();
             $table->text('remark')->nullable();

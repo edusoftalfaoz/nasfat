@@ -11,8 +11,11 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (Schema::hasColumn('result_roots', 'logo')) {
+            return;
+        }
+
         Schema::table('result_roots', function (Blueprint $table) {
-            //
             $table->string('logo')->nullable();
         });
     }

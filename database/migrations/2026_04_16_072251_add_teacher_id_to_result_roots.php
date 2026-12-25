@@ -11,8 +11,11 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (Schema::hasColumn('result_roots', 'teacher_id')) {
+            return;
+        }
+
         Schema::table('result_roots', function (Blueprint $table) {
-            //
             $table->foreignId('teacher_id')->nullable()->constrained('users')->after('grading_system_id');
         });
     }
