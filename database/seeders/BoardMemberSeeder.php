@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\BoardMember;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 
 class BoardMemberSeeder extends Seeder
 {
@@ -85,15 +86,17 @@ class BoardMemberSeeder extends Seeder
         ];
 
         foreach ($members as $data) {
-            $slug = BoardMember::makeUniqueSlug($data['name']);
+            $member = BoardMember::query()->where('name', $data['name'])->first();
+
+            $payload = [
+                ...$data,
+                'slug' => $member?->slug ?: Str::slug($data['name']),
+                'is_active' => true,
+            ];
 
             BoardMember::query()->updateOrCreate(
-                ['slug' => $slug],
-                [
-                    ...$data,
-                    'slug' => $slug,
-                    'is_active' => true,
-                ]
+                ['name' => $data['name']],
+                $payload
             );
         }
     }

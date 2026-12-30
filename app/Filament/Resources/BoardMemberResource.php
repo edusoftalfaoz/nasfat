@@ -121,8 +121,8 @@ class BoardMemberResource extends Resource
                 Tables\Columns\ImageColumn::make('photo')
                     ->label('Photo')
                     ->circular()
-                    ->disk('public')
-                    ->height(44),
+                    ->height(44)
+                    ->getStateUsing(fn (BoardMember $record) => $record->photo_url),
                 Tables\Columns\TextColumn::make('name')
                     ->searchable()
                     ->sortable()
