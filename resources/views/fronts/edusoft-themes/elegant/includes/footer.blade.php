@@ -31,6 +31,7 @@
         <nav class="footer__col" aria-label="Footer">
             <h2 class="footer__title">Explore</h2>
             <a href="{{ $home }}#about">About us</a>
+            <a href="{{ route('board-members.index') }}">Board & membership</a>
             <a href="{{ $home }}#programs">Programs</a>
             <a href="{{ $home }}#admissions">Admissions</a>
             <a href="{{ route('news.index') }}">News and events</a>

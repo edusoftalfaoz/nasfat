@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BoardMember;
 use App\Models\Feature;
 use App\Models\GalleryItem;
 use App\Models\HomepageSetting;
@@ -29,6 +30,7 @@ class HomeController extends Controller
             'testimonials'  => $ready ? Testimonial::active()->get() : collect(),
             'gallery'       => $ready ? GalleryItem::active()->get() : collect(),
             'news'          => $ready ? NewsPost::published()->limit(3)->get() : collect(),
+            'boardMembers'  => Schema::hasTable('board_members') ? BoardMember::active()->ordered()->get() : collect(),
         ]);
     }
 }

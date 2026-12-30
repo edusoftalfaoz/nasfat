@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BoardMemberController;
 use App\Http\Controllers\BroadsheetController;
 use App\Http\Controllers\ContactMessageController;
 use App\Http\Controllers\CumulativeReportController;
@@ -28,6 +29,10 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 
 Route::get('/news', [NewsController::class, 'index'])->name('news.index');
 Route::get('/news/{slug}', [NewsController::class, 'show'])->name('news.show');
+
+Route::get('/board-members', [BoardMemberController::class, 'index'])->name('board-members.index');
+Route::get('/board-members/{boardMember:slug}', [BoardMemberController::class, 'show'])->name('board-members.show');
+
 Route::post('/contact', [ContactMessageController::class, 'store'])
     ->middleware('throttle:5,1')
     ->name('contact.store');

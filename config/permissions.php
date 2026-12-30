@@ -295,6 +295,16 @@ return [
                 'view' => 'View audit logs',
             ],
         ],
+        'board_members' => [
+            'label' => 'Board & Membership',
+            'section' => 'Website',
+            'abilities' => [
+                'view' => 'View board/membership records',
+                'create' => 'Create board/membership records',
+                'edit' => 'Edit board/membership records',
+                'delete' => 'Delete board/membership records',
+            ],
+        ],
     ],
 
     // Starter roles created once (only if a role with that name does not exist yet).

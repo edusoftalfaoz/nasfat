@@ -7,6 +7,7 @@
     $home      = url('/');
 
     try { $navNews = \App\Models\NewsPost::published()->exists(); } catch (\Throwable $e) { $navNews = false; }
+    try { $navBoard = \Illuminate\Support\Facades\Schema::hasTable('board_members') && \App\Models\BoardMember::active()->exists(); } catch (\Throwable $e) { $navBoard = false; }
     $navGallery = isset($gallery) && $gallery->count() > 0;
 
     $studentLogin = \Illuminate\Support\Facades\Route::has('filament.student.auth.login') ? route('filament.student.auth.login') : null;
@@ -54,6 +55,7 @@
                 <ul class="nav__list">
                     <li><a href="{{ $home }}">Home</a></li>
                     <li><a href="{{ $home }}#about">About</a></li>
+                    @if($navBoard)<li><a href="{{ route('board-members.index') }}">Board</a></li>@endif
                     <li><a href="{{ $home }}#programs">Programs</a></li>
                     <li><a href="{{ $home }}#admissions">Admissions</a></li>
                     @if($navGallery)<li><a href="{{ $home }}#gallery">Gallery</a></li>@endif

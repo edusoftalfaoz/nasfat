@@ -4,6 +4,7 @@
 @include('fronts.edusoft-themes.elegant.includes.sections.admissions')
 @include('fronts.edusoft-themes.elegant.includes.sections.features')
 @include('fronts.edusoft-themes.elegant.includes.sections.anthem')
+@include('fronts.edusoft-themes.elegant.includes.sections.board-members')
 @include('fronts.edusoft-themes.elegant.includes.sections.news')
 @include('fronts.edusoft-themes.elegant.includes.sections.gallery')
 @include('fronts.edusoft-themes.elegant.includes.sections.testimonials')
